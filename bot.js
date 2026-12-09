@@ -1,6 +1,6 @@
 "use strict";
 const {safeEqual,mac,makePair,validPair,sensitive,partial,exactDone,candidates,parseIntent,aiAllowed,normalize}=require("./core");
-const env=process.env,token=()=>env.TELEGRAM_BOT_TOKEN||"",pw=()=>env.APP_PASSWORD||"",model=()=>env.POLZA_MODEL||"google/gemini-2.5-flash-lite";
+const env=process.env,token=()=>env.TELEGRAM_BOT_TOKEN||env.Telegram_api||"",pw=()=>env.APP_PASSWORD||"",model=()=>env.POLZA_MODEL||"google/gemini-2.5-flash-lite";
 const enabled=()=>!!token()&&pw().length>=16;
 const secret=()=>mac(pw(),"life-os:telegram-webhook");
 const keyboard=buttons=>({inline_keyboard:buttons.map(b=>[b])});
