@@ -1,0 +1,15 @@
+"use strict";
+const crypto=require("node:crypto");
+const safeEqual=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
+const mac=(secret,text)=>crypto.createHmac("sha256",secret).update(text).digest("hex");
+const makePair=(secret,now=Date.now())=>{const p="p_"+Math.floor((now+600000)/1000).toString(36)+"_"+crypto.randomBytes(8).toString("hex");return p+"_"+mac(secret,"pair:"+p).slice(0,24)};
+function validPair(secret,code,now=Date.now()){if(!secret||secret.length<16)return false;const m=String(code).match(/^(p_([0-9a-z]+)_[a-f0-9]{16})_([a-f0-9]{24})$/);if(!m)return false;const expiry=parseInt(m[2],36)*1000;return Number.isFinite(expiry)&&expiry>=now&&expiry<=now+601000&&safeEqual(mac(secret,"pair:"+m[1]).slice(0,24),m[3])}
+const normalize=s=>String(s??"").toLowerCase().replace(/ё/g,"е").replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim();
+const sensitive=s=>/(лекарств|таблет|препарат|рабепраз|омепраз|ребамип|ребагит|дозиров|миллиграм|гастр|желуд|врач|диагноз|медицин|здоров|болит|болезн|симптом|анализ крови|фгдс|к[тт]\b|псих|депресс|терап|спал|сон|бессон|сексу|отношени|парол|токен|api.?key|ключ доступа|паспорт|счет|карт[аы]|деньг|рубл)/iu.test(String(s));
+const partial=s=>/(половин|частич|часть|не закончил|не сделал|еще не|не выполнил|почти|начал|начинаю|в процессе|осталось|продвинул|сделал не)/iu.test(String(s).replace(/ё/g,"е"));
+const exactDone=s=>{if(partial(s))return "";const m=String(s).match(/^(?:выполнил(?:а)?|готово|закрыл(?:а)?|сделал(?:а)?)\s*[:—-]?\s+(.+)$/iu);return m?m[1].trim():""};
+const words=s=>normalize(s).split(" ").filter(w=>w.length>=4&&!["сделал","закрыл","выполнил","готово","нужно","задача","задачу","сегодня","купил","заказать","проверить"].includes(w));
+function candidates(query,tasks){const n=normalize(query);if(!n)return[];const exact=tasks.filter(t=>normalize(t.title)===n);if(exact.length)return exact.slice(0,3);const q=words(query);if(!q.length)return[];return tasks.map(t=>{const a=words(t.title);const hits=q.filter(w=>a.some(x=>x===w||(w.length>=5&&x.length>=5&&w.slice(0,5)===x.slice(0,5)))).length;return {t,hits}}).filter(x=>x.hits>0).sort((a,b)=>b.hits-a.hits).slice(0,3).map(x=>x.t)}
+function parseIntent(raw){try{const str=String(raw??"").trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"");const o=JSON.parse(str);if(!o||!["complete","capture","plan","partial","other"].includes(o.intent))return null;const query=String(o.query??"").trim().slice(0,300);if(o.intent==="complete"&&!query)return null;return {intent:o.intent,query}}catch{return null}}
+const aiAllowed=s=>!sensitive(s)&&String(s).length<=1200;
+module.exports={safeEqual,mac,makePair,validPair,normalize,sensitive,partial,exactDone,candidates,parseIntent,aiAllowed};
